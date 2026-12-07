@@ -1,0 +1,61 @@
+name: Cập nhật số liệu trên trang
+
+# Chạy mỗi khi máy tính đẩy số liệu mới lên nhánh "data".
+# Chạy trên nhánh data (mã commit đổi mỗi lần cập nhật) vì GitHub Pages bỏ qua
+# những lần đưa lên có cùng mã commit với lần trước.
+# Code trang web lấy từ nhánh main.
+on:
+  push:
+    branches: [data]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy1.outputs.page_url || steps.deploy2.outputs.page_url }}
+    steps:
+      - name: Lấy code trang web (nhánh main)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Lấy lịch sử donate (nhánh data)
+        uses: actions/checkout@v4
+        with:
+          path: store
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Dựng số liệu cho trang web
+        run: node collector/collect.js --store store --out site/data --build-only
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      # GitHub đôi khi chưa thấy gói trang vừa tải lên: lỗi thì chờ rồi thử lại.
+      - name: Đưa lên GitHub Pages
+        id: deploy1
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Chờ rồi thử lại
+        if: steps.deploy1.outcome == 'failure'
+        run: sleep 45
+      - name: Đưa lên GitHub Pages (lần 2)
+        id: deploy2
+        if: steps.deploy1.outcome == 'failure'
+        uses: actions/deploy-pages@v4
