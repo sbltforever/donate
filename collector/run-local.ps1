@@ -3,6 +3,7 @@
 # Lịch chạy tự động: tạo bằng collector/install-task.ps1 (khoảng 15 phút một lần).
 # Cần: Node.js, git, GitHub CLI (gh) đã đăng nhập.
 
+[Console]::OutputEncoding = [Text.Encoding]::UTF8   # để tiếng Việt từ node không bị lỗi font trong log
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 $log = Join-Path $PSScriptRoot 'last-run.log'

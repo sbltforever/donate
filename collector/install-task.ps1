@@ -2,8 +2,9 @@
 # khi máy đang bật và bạn đang đăng nhập.
 #   Gỡ lịch:  Unregister-ScheduledTask -TaskName "Tong hop donate SBLT" -Confirm:$false
 $script = Join-Path $PSScriptRoot 'run-local.ps1'
-$action = New-ScheduledTaskAction -Execute 'powershell.exe' `
-  -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$script`""
+# conhost --headless: chạy PowerShell mà không mở cửa sổ nào (kể cả chớp lên rồi ẩn)
+$action = New-ScheduledTaskAction -Execute 'conhost.exe' `
+  -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$script`""
 $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) `
   -RepetitionInterval (New-TimeSpan -Minutes 15)
 $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable `
