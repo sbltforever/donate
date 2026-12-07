@@ -1,15 +1,21 @@
-name: Cập nhật donate
+name: Dựng trang web
 
+# Zypage (Cloudflare) chặn máy chủ của GitHub, nên dữ liệu được lấy trên máy tính
+# (collector/run-local.ps1, chạy theo lịch của Windows) rồi đẩy lên nhánh "data".
+# Workflow này chỉ dựng số liệu cho trang web từ nhánh "data" và đưa lên GitHub Pages.
 on:
-  schedule:
-    - cron: '*/15 * * * *'   # khoảng 15 phút một lần (GitHub có thể chạy trễ vài phút)
-  workflow_dispatch:          # nút "Run workflow" để cập nhật ngay
+  workflow_dispatch:
+    inputs:
+      collect:
+        description: 'Thử lấy donate trực tiếp từ Zypage trên GitHub (thường bị chặn)'
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths: ['site/**', 'collector/**', '.github/workflows/**']
 
 permissions:
-  contents: write   # ghi lịch sử vào nhánh data
+  contents: write
   pages: write
   id-token: write
 
@@ -27,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Lấy lịch sử đã lưu (nhánh data)
+      - name: Lấy lịch sử donate (nhánh data)
         uses: actions/checkout@v4
         with:
           ref: data
@@ -37,32 +43,26 @@ jobs:
         with:
           node-version: 22
 
-      - name: Lấy donate mới từ Zypage
+      - name: Lấy donate mới từ Zypage (tùy chọn)
+        if: inputs.collect
         run: node collector/collect.js --store store --out site/data --max-minutes 40
 
-      - name: Lưu lịch sử vào nhánh data
-        id: save
+      - name: Lưu lịch sử vào nhánh data (tùy chọn)
+        if: inputs.collect
         working-directory: store
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git add -A
-          if git diff --cached --quiet; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          else
-            # Ghi đè 1 commit duy nhất để repo không phình to theo thời gian
-            git commit -q --amend --reset-author -m "Dữ liệu donate"
-            git push -q -f origin HEAD:data
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
+          git diff --cached --quiet || { git commit -q --amend --reset-author -m "Dữ liệu donate"; git push -q -f origin HEAD:data; }
 
-      - name: Đóng gói trang web
-        if: steps.save.outputs.changed == 'true' || github.event_name != 'schedule'
-        uses: actions/upload-pages-artifact@v3
+      - name: Dựng số liệu cho trang web
+        run: node collector/collect.js --store store --out site/data --build-only
+
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: site
 
       - name: Đưa lên GitHub Pages
         id: deploy
-        if: steps.save.outputs.changed == 'true' || github.event_name != 'schedule'
         uses: actions/deploy-pages@v4

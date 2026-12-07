@@ -1,3 +1,4 @@
 store/
 site/data/
 node_modules/
+collector/last-run.log

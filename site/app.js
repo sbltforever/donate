@@ -315,6 +315,7 @@ function renderSync() {
   const done = (a) => accs[a.slug]?.complete || accs[a.slug]?.capped;
   const blocked = Date.now() < (m.blockedUntil || 0);
   let text = m.lastSync ? `Cập nhật lần cuối ${fmtTime(m.lastSync)} · tự cập nhật khoảng 15 phút một lần.` : 'Đang chuẩn bị số liệu lần đầu…';
+  if (m.lastSync && Date.now() - m.lastSync > 2 * 3600e3) text = `Cập nhật lần cuối ${fmtTime(m.lastSync)} · máy cập nhật số liệu có thể đang tắt.`;
   if (blocked) text = `Zypage đang tạm chặn vì truy cập nhiều, sẽ tự tải tiếp sau ${fmtTime(m.blockedUntil)}.`;
   $('syncText').textContent = text;
   $('syncText').classList.toggle('blocked', blocked);
