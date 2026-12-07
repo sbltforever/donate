@@ -1,0 +1,11 @@
+{
+  "name": "Donate SBLT",
+  "short_name": "Donate SBLT",
+  "description": "Thống kê và so sánh donate Zypage của team SBLT.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#121211",
+  "theme_color": "#121211",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

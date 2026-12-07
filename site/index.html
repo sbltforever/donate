@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#121211">
+  <meta name="description" content="Thống kê và so sánh donate Zypage của team SBLT theo ngày, theo tháng.">
+  <title>Donate SBLT</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header class="top">
+      <div>
+        <h1>Donate SBLT</h1>
+        <p class="sub" id="syncText">Đang tải số liệu…</p>
+      </div>
+    </header>
+
+    <!-- Tiến độ lần tải đầu (ẩn khi đã xong) -->
+    <section id="syncPanel" class="card" hidden>
+      <div class="panel-title">Đang tải lịch sử donate từ Zypage</div>
+      <p class="muted small">Lần đầu cần khoảng 15–30 phút. Trang tự làm mới khi có số liệu mới.</p>
+      <div id="syncRows" class="sync-rows"></div>
+    </section>
+
+    <!-- Bộ lọc: áp dụng cho mọi thứ bên dưới -->
+    <section class="filters">
+      <div class="seg scroll-x" id="rangeSeg" role="group" aria-label="Khoảng thời gian">
+        <button data-range="today">Hôm nay</button>
+        <button data-range="7">7 ngày</button>
+        <button data-range="30">30 ngày</button>
+        <button data-range="thismonth">Tháng này</button>
+        <button data-range="lastmonth">Tháng trước</button>
+        <button data-range="thisyear">Năm nay</button>
+        <button data-range="full" class="active" title="Từ ngày mà cả team đều có dữ liệu đầy đủ">Đủ dữ liệu</button>
+        <button data-range="all">Toàn bộ</button>
+        <button data-range="custom">Tùy chọn</button>
+      </div>
+      <div class="custom" hidden>
+        <input id="from" type="date" aria-label="Từ ngày"> – <input id="to" type="date" aria-label="Đến ngày">
+      </div>
+      <div class="chips" id="chips" aria-label="Chọn tài khoản"></div>
+    </section>
+
+    <section id="coverage" class="notice" hidden></section>
+
+    <section class="kpis">
+      <div class="kpi team">
+        <span class="label" id="teamLabel">Tổng team</span>
+        <b id="teamTotal">—</b>
+        <span class="muted" id="teamSub"></span>
+      </div>
+      <div id="accCards" class="acc-cards"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Tỷ trọng donate</h2></div>
+      <div id="share" class="share"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2 id="lineTitle">Donate theo ngày</h2>
+        <div class="seg small" id="lineMode">
+          <button data-mode="day" class="active">Theo ngày</button>
+          <button data-mode="cum">Tích lũy</button>
+        </div>
+      </div>
+      <div id="lineChart" class="chart-box"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>So sánh theo tháng</h2></div>
+      <div id="barChart" class="chart-box scroll"></div>
+    </section>
+
+    <section class="card table-card">
+      <div class="card-head">
+        <nav class="seg small scroll-x" id="tabs">
+          <button data-tab="feed" class="active">Donate mới nhất</button>
+          <button data-tab="day">Theo ngày</button>
+          <button data-tab="month">Theo tháng</button>
+          <button data-tab="donors">Top người donate</button>
+        </nav>
+        <button id="csv" type="button" class="secondary">Xuất CSV</button>
+      </div>
+      <div id="table" class="table"></div>
+    </section>
+
+    <footer class="muted small">
+      Số liệu lấy từ trang donate công khai trên Zypage, tự cập nhật khoảng 15 phút một lần.
+      Zypage chỉ cho xem khoảng 10.100 lượt gần nhất của mỗi tài khoản, nên số liệu cũ hơn có thể thiếu.
+    </footer>
+  </main>
+  <script src="team.js"></script>
+  <script src="charts.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
