@@ -22,7 +22,7 @@ const BUILD_ONLY = args.includes('--build-only');
 const realFetch = globalThis.fetch;
 globalThis.fetch = (url, opts = {}) => realFetch(url, {
   ...opts,
-  headers: { 'User-Agent': 'tong_hop_donate_sblt (thong ke donate team SBLT)', ...(opts.headers || {}) },
+  headers: { 'User-Agent': 'sbltforever/donate (thong ke donate team SBLT)', ...(opts.headers || {}) },
 });
 const Z = require('./zypage.js');
 

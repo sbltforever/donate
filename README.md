@@ -3,7 +3,7 @@
 Trang web thống kê và so sánh donate Zypage của team SBLT
 (linhbodoi, sbcb5van, gatronghoamo, koi2k2) theo ngày, theo tháng, xem tốt trên điện thoại.
 
-Trang web: https://sbltforever.github.io/tong_hop_donate_sblt/
+Trang web: https://sbltforever.github.io/donate/
 
 ## Cách hoạt động
 
