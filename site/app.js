@@ -160,7 +160,7 @@ function renderKpis(r) {
     let note = '';
     if (!meta.complete && !meta.capped) note = `<dt>Đã tải</dt><dd>${num(meta.cached || 0)} lượt</dd>`;
     else if (meta.oldest) note = `<dt>Dữ liệu từ</dt><dd title="${meta.capped ? 'Zypage chỉ cho xem ~10.100 lượt gần nhất' : 'Đủ toàn bộ lịch sử'}">${fmtDay(meta.oldest.slice(0, 10))}${meta.capped ? ' *' : ''}</dd>`;
-    if (meta.total) note += `<dt>Tổng lượt trên Zypage</dt><dd>${num(meta.total)}</dd>`;
+    if (meta.total) note += `<dt>Lượt trên Zypage</dt><dd>${num(meta.total)}</dd>`;
     return `<div class="kpi acc${S.on.has(a.slug) ? '' : ' off'}" style="--c:${a.color}">
       <span class="label"><img class="avatar" src="https://zypage.com/assets/tmp/shop/avatar/${a.id}.webp" alt="" loading="lazy">
         <a href="https://zypage.com/${a.slug}" target="_blank" rel="noopener">${esc(a.slug)}</a></span>
