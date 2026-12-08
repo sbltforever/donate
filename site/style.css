@@ -74,6 +74,16 @@ button:focus-visible, .bargroup:focus-visible, rect:focus-visible { outline: 2px
 .share-legend span.sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
 .share-legend b { font-variant-numeric: tabular-nums; margin-right: 6px; }
 
+.opts { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 12px; }
+.opts label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+.opts select { font: inherit; font-size: 13px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 28px 6px 10px; min-width: 130px; cursor: pointer;
+  appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: right 13px center, right 8px center; background-size: 5px 5px; background-repeat: no-repeat; }
+.opts select:hover, .opts select:focus-visible { border-color: var(--accent); outline: none; }
+.opts option:disabled { color: var(--muted); }
+.small-btn { padding: 4px 10px; font-size: 12px; }
+.chart-note { margin: 8px 0 0; }
+.chart .seg-gap { stroke: var(--card); stroke-width: 1.5; }
 .chart-box { position: relative; min-height: 120px; }
 .chart-box.scroll { overflow-x: auto; }
 .chart { display: block; }
@@ -137,6 +147,8 @@ footer { margin-top: 24px; line-height: 1.6; }
   .acc .label { font-size: 12px; }
   .acc dl { font-size: 11px; gap: 1px 6px; }
   .share-legend { gap: 6px 14px; font-size: 12px; }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .opts select { min-width: 0; width: 100%; }
   th, td { padding: 7px 8px; font-size: 13px; }
   td.msg { min-width: 170px; }
   .table { max-height: 70vh; }

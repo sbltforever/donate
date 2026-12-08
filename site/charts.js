@@ -59,7 +59,7 @@ function emptyChart(container, text) {
 }
 
 /** Biểu đồ đường: labels = ['2026-11-01', ...], series = [{name, color, values}] */
-function lineChart(container, { labels, series, fmtLabel, fmtValue, height = 300 }) {
+function lineChart(container, { labels, series, fmtLabel, fmtValue, fmtAxis = shortMoney, showTotal = true, height = 300 }) {
   if (!labels.length || !series.length) return emptyChart(container, 'Chưa có dữ liệu trong khoảng này.');
   container.replaceChildren();
   const W = Math.max(320, container.clientWidth), H = height;
@@ -74,7 +74,7 @@ function lineChart(container, { labels, series, fmtLabel, fmtValue, height = 300
 
   for (const t of ticks) {
     svgEl('line', { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), class: t ? 'grid' : 'baseline' }, svg);
-    svgEl('text', { x: m.l - 8, y: y(t) + 4, class: 'axis', 'text-anchor': 'end' }, svg).textContent = shortMoney(t);
+    svgEl('text', { x: m.l - 8, y: y(t) + 4, class: 'axis', 'text-anchor': 'end' }, svg).textContent = fmtAxis(t);
   }
   const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(pw / 90))));
   for (let i = 0; i < n; i += every) {
@@ -105,7 +105,7 @@ function lineChart(container, { labels, series, fmtLabel, fmtValue, height = 300
     cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('visibility', 'visible');
     series.forEach((s, k) => { dots[k].setAttribute('cx', x(i)); dots[k].setAttribute('cy', y(s.values[i])); dots[k].setAttribute('visibility', 'visible'); });
     const rows = series.map(s => ({ color: s.color, label: s.name, value: fmtValue(s.values[i]) , raw: s.values[i] })).sort((a, b) => b.raw - a.raw);
-    if (series.length > 1) rows.push({ color: 'transparent', label: 'Tổng', value: fmtValue(series.reduce((t, s) => t + s.values[i], 0)) });
+    if (series.length > 1 && showTotal) rows.push({ color: 'transparent', label: 'Tổng', value: fmtValue(series.reduce((t, s) => t + s.values[i], 0)) });
     fillTooltip(tt, fmtLabel(labels[i]), rows);
     const r = svg.getBoundingClientRect(), cr = container.getBoundingClientRect();
     placeTooltip(tt, container, (x(i) * r.width) / W + (r.left - cr.left) + container.scrollLeft, clientY != null ? clientY - cr.top : m.t + 20);
@@ -129,24 +129,24 @@ function lineChart(container, { labels, series, fmtLabel, fmtValue, height = 300
 }
 
 /** Biểu đồ cột nhóm: mỗi nhãn (tháng) một nhóm, mỗi tài khoản một cột. */
-function groupedBarChart(container, { labels, series, fmtLabel, fmtValue, height = 300 }) {
+function groupedBarChart(container, { labels, series, fmtLabel, fmtValue, fmtAxis = shortMoney, showTotal = true, stacked = false, height = 300 }) {
   if (!labels.length || !series.length) return emptyChart(container, 'Chưa có dữ liệu trong khoảng này.');
   container.replaceChildren();
   const k = series.length, n = labels.length;
   const m = { l: 52, r: 12, t: 14, b: 28 };
-  const minGroup = k * 4 + 8; // co vừa khung; chỉ cuộn ngang khi quá nhiều tháng
+  const minGroup = stacked ? 10 : k * 4 + 8; // co vừa khung; chỉ cuộn ngang khi quá nhiều cột
   const W = Math.max(container.clientWidth, m.l + m.r + n * minGroup), H = height;
   const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'chart', role: 'img' }, container);
-  const max = Math.max(1, ...series.flatMap(s => s.values));
+  const max = Math.max(1, ...(stacked ? labels.map((_, i) => series.reduce((t, s) => t + s.values[i], 0)) : series.flatMap(s => s.values)));
   const ticks = niceTicks(max), top = ticks[ticks.length - 1];
   const pw = W - m.l - m.r, ph = H - m.t - m.b;
   const gw = pw / n, pad = Math.min(16, gw * 0.2);
-  const bw = Math.max(3, Math.min(28, (gw - pad - 2 * (k - 1)) / k));
+  const bw = stacked ? Math.max(3, Math.min(40, gw - pad)) : Math.max(3, Math.min(28, (gw - pad - 2 * (k - 1)) / k));
   const y = (v) => m.t + ph - (v / top) * ph;
 
   for (const t of ticks) {
     svgEl('line', { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), class: t ? 'grid' : 'baseline' }, svg);
-    svgEl('text', { x: m.l - 8, y: y(t) + 4, class: 'axis', 'text-anchor': 'end' }, svg).textContent = shortMoney(t);
+    svgEl('text', { x: m.l - 8, y: y(t) + 4, class: 'axis', 'text-anchor': 'end' }, svg).textContent = fmtAxis(t);
   }
   const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(pw / 70))));
   const tt = getTooltip(container);
@@ -155,7 +155,19 @@ function groupedBarChart(container, { labels, series, fmtLabel, fmtValue, height
     const g = svgEl('g', { class: 'bargroup', tabindex: 0 }, svg);
     svgEl('rect', { x: gx, y: m.t, width: gw, height: ph, class: 'groupwash' }, g);
     const inner = k * bw + (k - 1) * 2;
-    series.forEach((s, j) => {
+    if (stacked) {
+      // Cột chồng: các đoạn xếp từ dưới lên, chỉ bo tròn đầu đoạn trên cùng
+      const bx = gx + (gw - bw) / 2;
+      let base = 0;
+      const segs = series.map(s => ({ s, v: s.values[i] })).filter(o => o.v > 0);
+      segs.forEach((o, j) => {
+        const y0 = y(base), y1 = y(base + o.v); base += o.v;
+        const isTop = j === segs.length - 1, r = isTop ? Math.min(4, bw / 2, y0 - y1) : 0;
+        const d = `M${bx},${y0}V${y1 + r}Q${bx},${y1} ${bx + r},${y1}H${bx + bw - r}Q${bx + bw},${y1} ${bx + bw},${y1 + r}V${y0}Z`;
+        svgEl('path', { d, fill: o.s.color }, g);
+        if (!isTop && y0 - y1 > 2) svgEl('line', { x1: bx, x2: bx + bw, y1, y2: y1, class: 'seg-gap' }, g);
+      });
+    } else series.forEach((s, j) => {
       const v = s.values[i]; if (!v) return;
       const bx = gx + (gw - inner) / 2 + j * (bw + 2), by = y(v), bh = m.t + ph - by;
       const r = Math.min(4, bw / 2, bh);
@@ -166,7 +178,7 @@ function groupedBarChart(container, { labels, series, fmtLabel, fmtValue, height
     if (i % every === 0) svgEl('text', { x: gx + gw / 2, y: H - 8, class: 'axis', 'text-anchor': 'middle' }, svg).textContent = fmtLabel(labels[i], true);
     const show = (clientY) => {
       const rows = series.map(s => ({ color: s.color, label: s.name, value: fmtValue(s.values[i]), raw: s.values[i] })).sort((a, b) => b.raw - a.raw);
-      if (k > 1) rows.push({ color: 'transparent', label: 'Tổng', value: fmtValue(series.reduce((t, s) => t + s.values[i], 0)) });
+      if (k > 1 && showTotal) rows.push({ color: 'transparent', label: 'Tổng', value: fmtValue(series.reduce((t, s) => t + s.values[i], 0)) });
       fillTooltip(tt, fmtLabel(labels[i]), rows);
       const r = svg.getBoundingClientRect(), cr = container.getBoundingClientRect();
       placeTooltip(tt, container, ((gx + gw) * r.width) / W + (r.left - cr.left) + container.scrollLeft - 12, clientY != null ? clientY - cr.top : m.t + 20);

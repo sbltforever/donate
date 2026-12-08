@@ -61,20 +61,54 @@
       <div id="share" class="share"></div>
     </section>
 
+    <!-- Một khung biểu đồ duy nhất: chọn chỉ số, cách gom, cách tính, kiểu biểu đồ.
+         Tài khoản và khoảng thời gian lấy theo bộ lọc phía trên. -->
     <section class="card">
       <div class="card-head">
-        <h2 id="lineTitle">Donate theo ngày</h2>
-        <div class="seg small" id="lineMode">
-          <button data-mode="day" class="active">Theo ngày</button>
-          <button data-mode="cum">Tích lũy</button>
-        </div>
+        <h2 id="chartTitle">Biểu đồ</h2>
+        <button id="chartReset" type="button" class="secondary small-btn" hidden>Mặc định</button>
       </div>
-      <div id="lineChart" class="chart-box"></div>
-    </section>
-
-    <section class="card">
-      <div class="card-head"><h2>So sánh theo tháng</h2></div>
-      <div id="barChart" class="chart-box scroll"></div>
+      <div class="opts" id="chartOpts">
+        <label>Chỉ số
+          <select id="optMetric">
+            <option value="total">Số tiền</option>
+            <option value="count">Số lượt</option>
+            <option value="avg">TB mỗi lượt</option>
+            <option value="max">Lượt lớn nhất</option>
+          </select>
+        </label>
+        <label>Gom theo
+          <select id="optGroup">
+            <option value="auto">Tự động</option>
+            <option value="day">Ngày</option>
+            <option value="week">Tuần</option>
+            <option value="month">Tháng</option>
+            <option value="year">Năm</option>
+          </select>
+        </label>
+        <label>Cách tính
+          <select id="optCalc">
+            <option value="each">Từng kỳ</option>
+            <option value="cum">Tích lũy</option>
+            <option value="share">Tỷ trọng %</option>
+          </select>
+        </label>
+        <label>Kiểu
+          <select id="optType">
+            <option value="line">Đường</option>
+            <option value="bar">Cột</option>
+            <option value="stack">Cột chồng</option>
+          </select>
+        </label>
+        <label>Hiển thị
+          <select id="optSplit">
+            <option value="acc">Từng tài khoản</option>
+            <option value="team">Gộp tổng team</option>
+          </select>
+        </label>
+      </div>
+      <div id="chart" class="chart-box scroll"></div>
+      <p id="chartNote" class="muted small chart-note" hidden></p>
     </section>
 
     <section class="card table-card">

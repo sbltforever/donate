@@ -6,8 +6,12 @@ const S = {
   items: {},         // slug -> toàn bộ lượt (chỉ tải khi cần)
   on: new Set(TEAM.map(a => a.slug)),
   range: 'full',
-  lineMode: 'day', tab: 'feed', feedLimit: 100,
+  tab: 'feed', feedLimit: 100,
 };
+// Lựa chọn của khung biểu đồ (lưu lại trên máy người xem)
+const CHART_DEFAULT = { metric: 'total', group: 'auto', calc: 'each', type: 'line', split: 'acc' };
+S.chart = { ...CHART_DEFAULT };
+try { Object.assign(S.chart, JSON.parse(localStorage.getItem('chartOpts') || '{}')); } catch (_) {}
 
 // ---------- tiện ích ----------
 const pad = (n) => String(n).padStart(2, '0');
@@ -104,8 +108,7 @@ function renderAll() {
   renderCoverage(r);
   renderKpis(r);
   renderShare(r);
-  renderLine(r);
-  renderBars(r);
+  renderChart(r);
   renderTable(r);
 }
 
@@ -197,41 +200,92 @@ function weekStart(d) {
   return ymd(x);
 }
 
-function renderLine(r) {
-  const days = daysBetween(r.from, r.to);
-  const long = days.length > (narrow() ? 60 : 120);
-  const weekly = S.lineMode === 'day' && long;      // khoảng dài -> gộp theo tuần cho dễ đọc
-  const labels = weekly ? [...new Set(days.map(weekStart))] : days;
-  const series = active().map(a => {
-    const daily = S.daily[a.slug];
-    let values;
-    if (weekly) {
-      const m = new Map();
-      for (const d of days) { const v = daily.get(d)?.total; if (v) m.set(weekStart(d), (m.get(weekStart(d)) || 0) + v); }
-      values = labels.map(w => m.get(w) || 0);
-    } else {
-      let run = 0;
-      values = days.map(d => { const v = daily.get(d)?.total || 0; run += v; return S.lineMode === 'cum' ? run : v; });
-    }
-    return { name: a.slug, color: a.color, values };
-  });
-  $('lineTitle').textContent = S.lineMode === 'cum' ? 'Tổng donate tích lũy' : weekly ? 'Donate theo tuần' : 'Donate theo ngày';
-  const fmtLabel = (k, short) => {
-    const [y, m, d] = k.split('-');
-    if (short) return days.length > 300 ? `${d}/${m}/${y.slice(2)}` : `${d}/${m}`;
-    return weekly ? `Tuần từ ${d}/${m}/${y}` : `${d}/${m}/${y}`;
+// ---------- khung biểu đồ chung ----------
+const METRIC = {
+  total: { name: 'Số tiền donate', of: (b) => b.total, fmt: money },
+  count: { name: 'Số lượt donate', of: (b) => b.count, fmt: (v) => num(Math.round(v)) + ' lượt' },
+  avg:   { name: 'Trung bình mỗi lượt', of: (b) => (b.count ? b.total / b.count : 0), fmt: money },
+  max:   { name: 'Lượt donate lớn nhất', of: (b) => b.max, fmt: money },
+};
+const GROUP_NAME = { day: 'ngày', week: 'tuần', month: 'tháng', year: 'năm' };
+
+// Sửa các tổ hợp không có nghĩa, khóa lựa chọn tương ứng trong ô chọn
+function chartOptions() {
+  // Bỏ giá trị lạ (ví dụ lưu từ bản cũ)
+  for (const [id, key] of Object.entries(OPT_IDS)) if (![...$(id).options].some(op => op.value === S.chart[key])) S.chart[key] = CHART_DEFAULT[key];
+  const o = { ...S.chart };
+  const additive = o.metric === 'total' || o.metric === 'count'; // cộng dồn / chia tỷ trọng được
+  const team = o.split === 'team' || S.on.size < 2;
+  const lock = { share: !additive || team, stack: !additive || team };
+  if (o.calc === 'share' && lock.share) o.calc = 'each';
+  if (o.type === 'stack' && lock.stack) o.type = 'bar';
+  const set = (id, val, dis) => {
+    const el = $(id); el.value = val;
+    for (const op of el.options) op.disabled = !!dis[op.value];
   };
-  lineChart($('lineChart'), { labels, series, fmtLabel, fmtValue: money, height: narrow() ? 230 : 300 });
+  set('optMetric', o.metric, {});
+  set('optGroup', o.group, {});
+  set('optCalc', o.calc, { share: lock.share });
+  set('optType', o.type, { stack: lock.stack });
+  set('optSplit', o.split, {});
+  $('chartReset').hidden = JSON.stringify(S.chart) === JSON.stringify(CHART_DEFAULT);
+  return o;
 }
 
-function renderBars(r) {
-  const labels = monthsBetween(r.from, r.to);
-  const series = active().map(a => {
-    const m = new Map();
-    for (const [day, g] of S.daily[a.slug]) if (inRange(day, r)) m.set(day.slice(0, 7), (m.get(day.slice(0, 7)) || 0) + g.total);
-    return { name: a.slug, color: a.color, values: labels.map(k => m.get(k) || 0) };
-  });
-  groupedBarChart($('barChart'), { labels, series, fmtLabel: fmtMonth, fmtValue: money, height: narrow() ? 230 : 300 });
+function renderChart(r) {
+  const o = chartOptions();
+  const days = daysBetween(r.from, r.to);
+  const nd = days.length;
+  let group = o.group;
+  if (group === 'auto') group = nd <= (narrow() ? 45 : 120) ? 'day' : nd <= (narrow() ? 240 : 540) ? 'week' : 'month';
+  const keyOf = { day: (d) => d, week: weekStart, month: (d) => d.slice(0, 7), year: (d) => d.slice(0, 4) }[group];
+  const labels = [...new Set(days.map(keyOf))];
+
+  // Số liệu từng kỳ của mỗi tài khoản: {total, count, max}
+  const bucketsOf = (slugs) => {
+    const m = new Map(labels.map(k => [k, { total: 0, count: 0, max: 0 }]));
+    for (const slug of slugs) for (const d of days) {
+      const g = S.daily[slug].get(d); if (!g) continue;
+      const b = m.get(keyOf(d)); b.total += g.total; b.count += g.count; if (g.max > b.max) b.max = g.max;
+    }
+    let run = { total: 0, count: 0, max: 0 };
+    return labels.map(k => {
+      const b = m.get(k);
+      if (o.calc !== 'cum') return b;
+      run = { total: run.total + b.total, count: run.count + b.count, max: Math.max(run.max, b.max) };
+      return run;
+    });
+  };
+  const M = METRIC[o.metric];
+  const team = o.split === 'team';
+  let series = team
+    ? [{ name: `Tổng ${TEAM_NAME}`, color: '#c3c2b7', values: bucketsOf(active().map(a => a.slug)).map(M.of) }]
+    : active().map(a => ({ name: a.slug, color: a.color, values: bucketsOf([a.slug]).map(M.of) }));
+  let fmtValue = M.fmt, fmtAxis = shortMoney;
+  if (o.calc === 'share') {
+    const sums = labels.map((_, i) => series.reduce((t, s) => t + s.values[i], 0));
+    series = series.map(s => ({ ...s, values: s.values.map((v, i) => (sums[i] ? (v / sums[i]) * 100 : 0)) }));
+    fmtValue = (v) => v.toFixed(1).replace('.', ',') + '%';
+    fmtAxis = (v) => Math.round(v) + '%';
+  }
+
+  const span = nd > 300;
+  const fmtLabel = (k, short) => {
+    if (group === 'year') return short ? k : `Năm ${k}`;
+    if (group === 'month') return fmtMonth(k, short);
+    const [y, m, d] = k.split('-');
+    if (short) return span ? `${d}/${m}/${y.slice(2)}` : `${d}/${m}`;
+    return group === 'week' ? `Tuần từ ${d}/${m}/${y}` : `${d}/${m}/${y}`;
+  };
+  $('chartTitle').textContent = M.name + (o.calc === 'cum' ? ' tích lũy' : '') + (o.calc === 'share' ? ' (tỷ trọng)' : '') + ' theo ' + GROUP_NAME[group];
+  const note = $('chartNote');
+  note.hidden = S.chart.group !== 'auto';
+  note.textContent = `Tự động gom theo ${GROUP_NAME[group]} cho khoảng ${num(nd)} ngày. Đổi ở ô "Gom theo".`;
+
+  const opts = { labels, series, fmtLabel, fmtValue, fmtAxis, height: narrow() ? 240 : 310,
+    showTotal: o.calc !== 'share' && (o.metric === 'total' || o.metric === 'count') };
+  if (o.type === 'line') lineChart($('chart'), opts);
+  else groupedBarChart($('chart'), { ...opts, stacked: o.type === 'stack' });
 }
 
 const tag = (slug) => `<span class="tag"><i style="background:${acc(slug).color}"></i>${esc(slug)}</span>`;
@@ -347,11 +401,16 @@ $('rangeSeg').addEventListener('click', (e) => {
   renderAll();
 });
 ['from', 'to'].forEach(id => $(id).addEventListener('change', renderAll));
-$('lineMode').addEventListener('click', (e) => {
-  const b = e.target.closest('button'); if (!b) return;
-  S.lineMode = b.dataset.mode;
-  $('lineMode').querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
-  renderLine(S.cur);
+const OPT_IDS = { optMetric: 'metric', optGroup: 'group', optCalc: 'calc', optType: 'type', optSplit: 'split' };
+for (const [id, key] of Object.entries(OPT_IDS)) $(id).addEventListener('change', () => {
+  S.chart[key] = $(id).value;
+  try { localStorage.setItem('chartOpts', JSON.stringify(S.chart)); } catch (_) {}
+  renderChart(S.cur);
+});
+$('chartReset').addEventListener('click', () => {
+  S.chart = { ...CHART_DEFAULT };
+  try { localStorage.removeItem('chartOpts'); } catch (_) {}
+  renderChart(S.cur);
 });
 $('tabs').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
@@ -380,7 +439,7 @@ let resizeT, lastW = window.innerWidth;
 window.addEventListener('resize', () => {
   if (window.innerWidth === lastW) return; // điện thoại: thanh địa chỉ ẩn/hiện không cần vẽ lại
   lastW = window.innerWidth;
-  clearTimeout(resizeT); resizeT = setTimeout(() => { renderLine(S.cur); renderBars(S.cur); }, 200);
+  clearTimeout(resizeT); resizeT = setTimeout(() => renderChart(S.cur), 200);
 });
 
 // Tự làm mới khi có số liệu mới (mỗi 5 phút, và khi quay lại tab)
