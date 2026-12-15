@@ -14,8 +14,11 @@ Zypage (Cloudflare) chặn máy chủ của GitHub, nên số liệu được l�
      (gọi chậm, 2 giây một lần).
    - Lịch sử được lưu ở thư mục `store/`, chính là nhánh `data` của repo
      (ghi đè một commit duy nhất để repo không phình), rồi đẩy lên GitHub.
-   - Sau đó nhờ GitHub chạy workflow **Dựng trang web**.
-2. `.github/workflows/update.yml` dựng số liệu từ nhánh `data` và đưa thư mục `site/` lên GitHub Pages.
+   - Đẩy lên nhánh `data` là GitHub tự chạy workflow **Cập nhật số liệu trên trang**
+     (file `.github/workflows/deploy.yml` nằm trong nhánh `data`).
+2. Workflow đó lấy code trang từ `main`, dựng số liệu từ nhánh `data` và đưa thư mục `site/` lên GitHub Pages.
+   Nó chạy trên nhánh `data` vì GitHub Pages bỏ qua những lần đưa lên có cùng mã commit với lần trước.
+3. `.github/workflows/update.yml` (nhánh `main`) dựng lại trang khi sửa code trang web.
 
 Zypage chỉ cho xem khoảng 10.100 lượt gần nhất của mỗi tài khoản, nên phần cũ hơn không lấy được.
 Từ khi trang chạy, mọi lượt mới đều được lưu lại nên lịch sử sẽ đầy đủ dần.

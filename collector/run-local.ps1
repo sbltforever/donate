@@ -26,8 +26,8 @@ if (-not (Test-Path $gh)) { $gh = 'gh' }
   git -C store diff --cached --quiet
   if ($LASTEXITCODE -ne 0) {
     git -C store commit -q --amend -m "Du lieu donate"   # ghi đè 1 commit để repo không phình
+    # Đẩy lên nhánh data là GitHub tự dựng lại trang (workflow trong nhánh data)
     git -C store push -q -f origin HEAD:data
-    if ($LASTEXITCODE -eq 0) { & $gh workflow run update.yml -R $repo --ref main }
   }
   "=== xong ==="
 } *>&1 | Out-File -FilePath $log -Encoding utf8
