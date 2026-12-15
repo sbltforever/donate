@@ -57,18 +57,25 @@ jobs:
           git diff --cached --quiet || { git commit -q --amend --reset-author -m "Dữ liệu donate"; git push -q -f origin HEAD:data; }
 
       - name: Dựng số liệu cho trang web
-        run: node collector/collect.js --store store --out site/data --build-only
+        id: build
+        run: |
+          node collector/collect.js --store store --out site/data --build-only
+          echo "sha=$(git -C store rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
 
+      # GitHub Pages bỏ qua lần đưa lên có cùng mã commit với lần trước (main ít khi đổi),
+      # nên dùng mã commit của nhánh data, đổi sau mỗi lần cập nhật số liệu.
       # GitHub đôi khi chưa thấy gói trang vừa tải lên ("No artifacts named github-pages"),
       # nên lỗi lần đầu thì chờ một lúc rồi thử lại, tối đa 3 lần.
       - name: Đưa lên GitHub Pages
         id: deploy1
         continue-on-error: true
         uses: actions/deploy-pages@v4
+        env:
+          GITHUB_SHA: ${{ steps.build.outputs.sha }}
 
       - name: Chờ rồi thử lại (lần 2)
         if: steps.deploy1.outcome == 'failure'
@@ -78,6 +85,8 @@ jobs:
         if: steps.deploy1.outcome == 'failure'
         continue-on-error: true
         uses: actions/deploy-pages@v4
+        env:
+          GITHUB_SHA: ${{ steps.build.outputs.sha }}
 
       - name: Chờ rồi thử lại (lần 3)
         if: steps.deploy2.outcome == 'failure'
@@ -86,3 +95,5 @@ jobs:
         id: deploy3
         if: steps.deploy2.outcome == 'failure'
         uses: actions/deploy-pages@v4
+        env:
+          GITHUB_SHA: ${{ steps.build.outputs.sha }}
